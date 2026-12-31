@@ -133,25 +133,22 @@
 
     #heart-box {
       position: relative;
-      width: min(96vw, 540px);
-      height: min(90vh, 520px);
-      transition: opacity 1.8s ease;
-    }
-
-    #heart-box.fade-out {
-      opacity: 0.12;
+      width: min(94vw, 480px);
+      height: min(94vw, 480px);
+      transform-origin: center center;
     }
 
     .love-word {
       position: absolute;
-      transform: translate(-50%, -50%) scale(0.7);
+      transform: translate(-50%, -50%) scale(0.65);
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       font-weight: 500;
+      line-height: 1;
       white-space: nowrap;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-      text-shadow: 0 0 8px rgba(255, 45, 85, 0.35);
+      letter-spacing: 0.01em;
     }
 
     .love-word.show {
@@ -159,33 +156,38 @@
       transform: translate(-50%, -50%) scale(1);
     }
 
+    .love-word.contour {
+      font-weight: 600;
+      z-index: 2;
+    }
+
     .love-word.white {
       color: #ffffff;
-      text-shadow: 0 0 10px rgba(255, 255, 255, 0.4);
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
     }
 
     .love-word.pink {
-      color: #ff6b8b;
-      text-shadow: 0 0 9px rgba(255, 70, 110, 0.45);
+      color: #ff7597;
+      text-shadow: 0 0 8px rgba(255, 90, 130, 0.5);
     }
 
     .love-word.red {
       color: #ff2e55;
-      text-shadow: 0 0 10px rgba(255, 30, 70, 0.55);
+      text-shadow: 0 0 9px rgba(255, 35, 75, 0.6);
     }
 
-    .love-word.dim {
-      color: #b81d3d;
-      text-shadow: 0 0 6px rgba(184, 29, 61, 0.35);
+    .love-word.soft {
+      color: #d9264e;
+      text-shadow: 0 0 6px rgba(217, 38, 78, 0.4);
     }
 
     @keyframes softPulse {
       0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.03); }
+      50% { transform: scale(1.035); }
     }
 
     #heart-box.pulse {
-      animation: softPulse 2.4s ease-in-out infinite;
+      animation: softPulse 2.2s ease-in-out infinite;
     }
   </style>
 </head>
@@ -216,30 +218,30 @@
   </div>
 
   <script>
+    // Компактные фразы сбалансированной ширины, чтобы ничего не обрезалось и не сбивалось в кучу
     const phrases = [
       "I love you",
-      "Я тебя люблю",
-      "Я тебе кохаю",
+      "Люблю тебя",
+      "Кохаю тебе",
       "Te amo",
       "Je t'aime",
-      "Ich liebe dich",
       "Ti amo",
-      "Seni seviyorum",
       "愛してる",
       "사랑해",
       "我爱你",
       "Σ' αγαπώ",
       "Eu te amo",
-      "Anh yêu em",
       "Kocham cię",
-      "Aku cinta kamu",
-      "Jag älskar dig",
-      "Ik hou van jou",
-      "ฉันรักเธอ",
-      "मैं तुमसे प्यार करता हूँ"
+      "Anh yêu em",
+      "Ich lieb dich",
+      "Te quiero",
+      "Ik hou van je",
+      "Seni seviyorum",
+      "Aku cinta kamu"
     ];
 
-    const colorClasses = ["white", "pink", "red", "red", "pink", "dim"];
+    const contourColors = ["white", "pink", "red"];
+    const fillColors = ["red", "pink", "soft", "red", "white"];
 
     const line1 = document.getElementById("line1");
     const line2 = document.getElementById("line2");
@@ -290,7 +292,7 @@
       readyToClick = true;
     }
 
-    // Параметрическое уравнение сердца
+    // Параметрическое уравнение сердца в координатах 0..100 (%)
     function heartPoint(t, scale = 1) {
       const x = 16 * Math.pow(Math.sin(t), 3);
       const y =
@@ -299,57 +301,94 @@
         2 * Math.cos(3 * t) -
         Math.cos(4 * t);
       return {
-        x: 50 + x * 2.85 * scale,
-        y: 48 - y * 2.65 * scale
+        x: 50 + x * 2.45 * scale,
+        y: 47 - y * 2.35 * scale
       };
+    }
+
+    // Проверка, находится ли точка внутри сердца (классическое неявное уравнение)
+    function isInsideHeart(xPct, yPct, shrink = 1.0) {
+      const nx = ((xPct - 50) / 36.5) / shrink;
+      const ny = ((46 - yPct) / 34.5) / shrink;
+      const a = nx * nx + ny * ny - 1;
+      return a * a * a - nx * nx * ny * ny * ny <= 0;
+    }
+
+    // Равномерные точки вдоль контура по длине дуги (убирает кучность внизу и сверху)
+    function buildEvenContour(count = 30, scale = 1.0) {
+      const samples = 600;
+      const pts = [];
+      let totalLen = 0;
+
+      for (let i = 0; i <= samples; i++) {
+        const t = (i / samples) * Math.PI * 2;
+        const p = heartPoint(t, scale);
+        if (i > 0) {
+          const prev = pts[i - 1];
+          totalLen += Math.hypot(p.x - prev.x, p.y - prev.y);
+        }
+        pts.push({ x: p.x, y: p.y, len: totalLen });
+      }
+
+      const result = [];
+      const step = totalLen / count;
+      let idx = 0;
+
+      for (let k = 0; k < count; k++) {
+        const target = k * step;
+        while (idx < pts.length - 1 && pts[idx].len < target) {
+          idx++;
+        }
+        result.push({
+          x: pts[idx].x,
+          y: pts[idx].y,
+          contour: true,
+          delay: 90
+        });
+      }
+
+      return result;
+    }
+
+    // Чистая заливка внутри сердца рядами с небольшим случайным порядком появления
+    function buildCleanFill() {
+      const fill = [];
+      const rows = [
+        { y: 27, stepX: 16, offset: 0 },
+        { y: 33, stepX: 16, offset: 4 },
+        { y: 39, stepX: 15, offset: -2 },
+        { y: 45, stepX: 15, offset: 3 },
+        { y: 51, stepX: 15, offset: -3 },
+        { y: 57, stepX: 15, offset: 2 },
+        { y: 63, stepX: 14, offset: 0 },
+        { y: 69, stepX: 13, offset: 0 },
+        { y: 75, stepX: 12, offset: 0 }
+      ];
+
+      rows.forEach(row => {
+        for (let x = 14 + row.offset; x <= 86; x += row.stepX) {
+          if (isInsideHeart(x, row.y, 0.80)) {
+            fill.push({
+              x: x + (Math.random() - 0.5) * 1.8,
+              y: row.y + (Math.random() - 0.5) * 1.2,
+              contour: false,
+              delay: 52
+            });
+          }
+        }
+      });
+
+      // Перемешиваем для живого заполнения
+      for (let i = fill.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [fill[i], fill[j]] = [fill[j], fill[i]];
+      }
+
+      return fill;
     }
 
     function pickRandom(arr) {
       return arr[Math.floor(Math.random() * arr.length)];
-    }
-
-    function buildHeartPoints() {
-      const points = [];
-
-      // 1. Внешний контур (идёт по часовой стрелке от верха вправо, вниз к острию и вверх влево)
-      const outerCount = 46;
-      for (let i = 0; i < outerCount; i++) {
-        const t = (i / outerCount) * Math.PI * 2;
-        const p = heartPoint(t, 1.0);
-        points.push({ x: p.x, y: p.y, size: 11 + Math.random() * 2.5, delay: 95 });
-      }
-
-      // 2. Внутренние слои для плотного заполнения сердца
-      const rings = [
-        { scale: 0.80, count: 34, size: 10.5 },
-        { scale: 0.60, count: 24, size: 10 },
-        { scale: 0.40, count: 15, size: 9.5 },
-        { scale: 0.20, count: 7, size: 9 }
-      ];
-
-      rings.forEach(ring => {
-        // Небольшое перемешивание внутри кольца для живого эффекта появления
-        const ringPoints = [];
-        for (let i = 0; i < ring.count; i++) {
-          const t = (i / ring.count) * Math.PI * 2;
-          const jitterX = (Math.random() - 0.5) * 3.5;
-          const jitterY = (Math.random() - 0.5) * 3.5;
-          const p = heartPoint(t, ring.scale);
-          ringPoints.push({
-            x: p.x + jitterX,
-            y: p.y + jitterY,
-            size: ring.size + Math.random() * 2,
-            delay: 55
-          });
-        }
-        ringPoints.sort(() => Math.random() - 0.5);
-        points.push(...ringPoints);
-      });
-
-      // Центральная точка
-      points.push({ x: 50, y: 49, size: 11, delay: 60 });
-
-      return points;
     }
 
     async function startHeartAnimation() {
@@ -360,23 +399,33 @@
       await sleep(500);
       heartStage.classList.add("visible");
 
-      const points = buildHeartPoints();
+      const contourPoints = buildEvenContour(30, 1.0);
+      const fillPoints = buildCleanFill();
+      const allPoints = [...contourPoints, ...fillPoints];
+
+      // Адаптивный размер шрифта под ширину экрана
+      const boxWidth = heartBox.getBoundingClientRect().width;
+      const contourSize = Math.max(8, Math.min(11.5, boxWidth * 0.025));
+      const fillSize = Math.max(7.2, Math.min(10, boxWidth * 0.021));
+
       let phraseIdx = 0;
 
-      for (const pt of points) {
+      for (const pt of allPoints) {
         const el = document.createElement("span");
-        const colorClass = pickRandom(colorClasses);
-        el.className = `love-word ${colorClass}`;
+        const colorClass = pt.contour
+          ? contourColors[phraseIdx % contourColors.length]
+          : pickRandom(fillColors);
+
+        el.className = `love-word ${colorClass}${pt.contour ? " contour" : ""}`;
         el.textContent = phrases[phraseIdx % phrases.length];
         phraseIdx++;
 
         el.style.left = `${pt.x}%`;
         el.style.top = `${pt.y}%`;
-        el.style.fontSize = `${pt.size}px`;
+        el.style.fontSize = `${pt.contour ? contourSize : fillSize}px`;
 
         heartBox.appendChild(el);
 
-        // Форсируем рендеринг для плавного fade-in
         requestAnimationFrame(() => {
           el.classList.add("show");
         });
@@ -384,11 +433,8 @@
         await sleep(pt.delay);
       }
 
-      // Небольшая пульсация и затем плавное затухание в конце, как в ролике
+      // Бесконечная мягкая пульсация без затемнения
       heartBox.classList.add("pulse");
-      await sleep(2600);
-      heartBox.classList.remove("pulse");
-      heartBox.classList.add("fade-out");
     }
 
     intro.addEventListener("click", () => {
