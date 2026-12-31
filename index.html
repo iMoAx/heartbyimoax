@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>heart.PROTOCOL_v2.0</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: 'Courier New', Courier, monospace;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Стартовый экран терминала */
+    #intro {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0 24px;
+      background: #000000;
+      z-index: 10;
+      cursor: pointer;
+      transition: opacity 0.8s ease;
+    }
+
+    #intro.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .terminal {
+      max-width: 440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .line {
+      font-size: 14px;
+      line-height: 1.7;
+      margin-bottom: 10px;
+      min-height: 1.5em;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .tag-sys {
+      color: #ff2a5f;
+      font-weight: bold;
+    }
+
+    .tag-ready {
+      color: #39ff14;
+      font-weight: bold;
+    }
+
+    .msg-line {
+      color: #f0f0f0;
+      margin-top: 16px;
+      margin-bottom: 22px;
+      font-size: 15px;
+    }
+
+    .btn-wrap {
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .btn-wrap.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .secret-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 15px 18px;
+      background: #c80036;
+      color: #ffffff;
+      border: 1px solid #ff2a5f;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: bold;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(255, 42, 95, 0.35);
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .secret-btn:active {
+      transform: scale(0.98);
+      background: #a5002c;
+    }
+
+    .hint {
+      margin-top: 14px;
+      font-size: 12px;
+      color: #888888;
+    }
+
+    /* Контейнер для сердца */
+    #heart-stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000000;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    #heart-stage.visible {
+      opacity: 1;
+    }
+
+    #heart-box {
+      position: relative;
+      width: min(96vw, 540px);
+      height: min(90vh, 520px);
+      transition: opacity 1.8s ease;
+    }
+
+    #heart-box.fade-out {
+      opacity: 0.12;
+    }
+
+    .love-word {
+      position: absolute;
+      transform: translate(-50%, -50%) scale(0.7);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      text-shadow: 0 0 8px rgba(255, 45, 85, 0.35);
+    }
+
+    .love-word.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .love-word.white {
+      color: #ffffff;
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.4);
+    }
+
+    .love-word.pink {
+      color: #ff6b8b;
+      text-shadow: 0 0 9px rgba(255, 70, 110, 0.45);
+    }
+
+    .love-word.red {
+      color: #ff2e55;
+      text-shadow: 0 0 10px rgba(255, 30, 70, 0.55);
+    }
+
+    .love-word.dim {
+      color: #b81d3d;
+      text-shadow: 0 0 6px rgba(184, 29, 61, 0.35);
+    }
+
+    @keyframes softPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    #heart-box.pulse {
+      animation: softPulse 2.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Экран 1: Терминал -->
+  <div id="intro">
+    <div class="terminal">
+      <div class="line" id="line1"></div>
+      <div class="line" id="line2"></div>
+      <div class="line msg-line" id="line3"></div>
+      <div class="btn-wrap" id="btnWrap">
+        <button class="secret-btn" id="startBtn" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          СЕКРЕТНОЕ СООБЩЕНИЕ
+        </button>
+        <div class="hint">(или просто нажми в любом месте)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Экран 2: Сердце из слов -->
+  <div id="heart-stage">
+    <div id="heart-box"></div>
+  </div>
+
+  <script>
+    const phrases = [
+      "I love you",
+      "Я тебя люблю",
+      "Я тебе кохаю",
+      "Te amo",
+      "Je t'aime",
+      "Ich liebe dich",
+      "Ti amo",
+      "Seni seviyorum",
+      "愛してる",
+      "사랑해",
+      "我爱你",
+      "Σ' αγαπώ",
+      "Eu te amo",
+      "Anh yêu em",
+      "Kocham cię",
+      "Aku cinta kamu",
+      "Jag älskar dig",
+      "Ik hou van jou",
+      "ฉันรักเธอ",
+      "मैं तुमसे प्यार करता हूँ"
+    ];
+
+    const colorClasses = ["white", "pink", "red", "red", "pink", "dim"];
+
+    const line1 = document.getElementById("line1");
+    const line2 = document.getElementById("line2");
+    const line3 = document.getElementById("line3");
+    const btnWrap = document.getElementById("btnWrap");
+    const intro = document.getElementById("intro");
+    const heartStage = document.getElementById("heart-stage");
+    const heartBox = document.getElementById("heart-box");
+
+    let started = false;
+    let readyToClick = false;
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function typeText(el, prefixHtml, text, speed = 32) {
+      el.innerHTML = prefixHtml;
+      const span = document.createElement("span");
+      el.appendChild(span);
+      for (let i = 0; i < text.length; i++) {
+        span.textContent += text[i];
+        await sleep(speed);
+      }
+    }
+
+    async function runIntro() {
+      await sleep(350);
+      await typeText(
+        line1,
+        '<span class="tag-sys">[system]</span> ',
+        'Initializing heart.PROTOCOL_v2.0...',
+        28
+      );
+      await sleep(400);
+      line2.innerHTML = '[status] ';
+      await sleep(450);
+      line2.innerHTML = '[status] <span class="tag-ready">READY</span>';
+      await sleep(450);
+      await typeText(
+        line3,
+        '',
+        '> Секретное сообщение для тебя, открой его',
+        34
+      );
+      await sleep(300);
+      btnWrap.classList.add("visible");
+      readyToClick = true;
+    }
+
+    // Параметрическое уравнение сердца
+    function heartPoint(t, scale = 1) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y =
+        13 * Math.cos(t) -
+        5 * Math.cos(2 * t) -
+        2 * Math.cos(3 * t) -
+        Math.cos(4 * t);
+      return {
+        x: 50 + x * 2.85 * scale,
+        y: 48 - y * 2.65 * scale
+      };
+    }
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function buildHeartPoints() {
+      const points = [];
+
+      // 1. Внешний контур (идёт по часовой стрелке от верха вправо, вниз к острию и вверх влево)
+      const outerCount = 46;
+      for (let i = 0; i < outerCount; i++) {
+        const t = (i / outerCount) * Math.PI * 2;
+        const p = heartPoint(t, 1.0);
+        points.push({ x: p.x, y: p.y, size: 11 + Math.random() * 2.5, delay: 95 });
+      }
+
+      // 2. Внутренние слои для плотного заполнения сердца
+      const rings = [
+        { scale: 0.80, count: 34, size: 10.5 },
+        { scale: 0.60, count: 24, size: 10 },
+        { scale: 0.40, count: 15, size: 9.5 },
+        { scale: 0.20, count: 7, size: 9 }
+      ];
+
+      rings.forEach(ring => {
+        // Небольшое перемешивание внутри кольца для живого эффекта появления
+        const ringPoints = [];
+        for (let i = 0; i < ring.count; i++) {
+          const t = (i / ring.count) * Math.PI * 2;
+          const jitterX = (Math.random() - 0.5) * 3.5;
+          const jitterY = (Math.random() - 0.5) * 3.5;
+          const p = heartPoint(t, ring.scale);
+          ringPoints.push({
+            x: p.x + jitterX,
+            y: p.y + jitterY,
+            size: ring.size + Math.random() * 2,
+            delay: 55
+          });
+        }
+        ringPoints.sort(() => Math.random() - 0.5);
+        points.push(...ringPoints);
+      });
+
+      // Центральная точка
+      points.push({ x: 50, y: 49, size: 11, delay: 60 });
+
+      return points;
+    }
+
+    async function startHeartAnimation() {
+      if (started) return;
+      started = true;
+
+      intro.classList.add("hidden");
+      await sleep(500);
+      heartStage.classList.add("visible");
+
+      const points = buildHeartPoints();
+      let phraseIdx = 0;
+
+      for (const pt of points) {
+        const el = document.createElement("span");
+        const colorClass = pickRandom(colorClasses);
+        el.className = `love-word ${colorClass}`;
+        el.textContent = phrases[phraseIdx % phrases.length];
+        phraseIdx++;
+
+        el.style.left = `${pt.x}%`;
+        el.style.top = `${pt.y}%`;
+        el.style.fontSize = `${pt.size}px`;
+
+        heartBox.appendChild(el);
+
+        // Форсируем рендеринг для плавного fade-in
+        requestAnimationFrame(() => {
+          el.classList.add("show");
+        });
+
+        await sleep(pt.delay);
+      }
+
+      // Небольшая пульсация и затем плавное затухание в конце, как в ролике
+      heartBox.classList.add("pulse");
+      await sleep(2600);
+      heartBox.classList.remove("pulse");
+      heartBox.classList.add("fade-out");
+    }
+
+    intro.addEventListener("click", () => {
+      if (readyToClick) {
+        startHeartAnimation();
+      }
+    });
+
+    runIntro();
+  </script>
+</body>
+</html>
